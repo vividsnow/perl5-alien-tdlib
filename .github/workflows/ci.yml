@@ -1,0 +1,77 @@
+name: linux
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prebuilt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - perl-version: '5.40'
+            multi-thread: false
+          - perl-version: '5.38'
+            multi-thread: false
+          - perl-version: '5.40'
+            multi-thread: true
+    env:
+      ALIEN_TDLIB_PREBUILT: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl-version }}
+          multi-thread: ${{ matrix.multi-thread }}
+
+      - name: perl dependencies
+        run: cpanm --quiet --notest Alien::Build Alien::Build::MM Test::Alien URI
+
+      - name: configure
+        run: perl Makefile.PL
+
+      - name: build
+        run: make
+
+      - name: test
+        run: make test
+
+      - name: disttest
+        run: make disttest
+
+  source:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.40'
+
+      - name: system dependencies
+        run: sudo apt-get update && sudo apt-get install -y gperf cmake libssl-dev zlib1g-dev pkg-config
+
+      - name: perl dependencies
+        run: cpanm --quiet --notest Alien::Build Alien::Build::MM Test::Alien URI Alien::cmake3
+
+      - name: configure
+        run: perl Makefile.PL
+
+      - name: build
+        run: make
+
+      - name: test
+        run: make test
