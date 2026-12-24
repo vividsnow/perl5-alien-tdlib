@@ -28,7 +28,7 @@ jobs:
     env:
       ALIEN_TDLIB_PREBUILT: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shogo82148/actions-setup-perl@v1
         with:
@@ -55,17 +55,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: '5.40'
 
       - name: system dependencies
-        run: sudo apt-get update && sudo apt-get install -y gperf cmake libssl-dev zlib1g-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y cmake libssl-dev zlib1g-dev pkg-config
 
+      # no system gperf: the build requirements bring in Alien::gperf
       - name: perl dependencies
-        run: cpanm --quiet --notest Alien::Build Alien::Build::MM Test::Alien URI Alien::cmake3
+        run: |
+          cpanm --quiet --notest Alien::Build Alien::Build::MM Test::Alien URI
+          cpanm --quiet --notest --installdeps .
 
       - name: configure
         run: perl Makefile.PL
